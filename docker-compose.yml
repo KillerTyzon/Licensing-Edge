@@ -1,0 +1,38 @@
+services:
+  licensing_edge:
+    build: .
+    container_name: licensing_edge
+    restart: always
+    ports:
+      - "8085:80"
+    env_file: .env
+    volumes:
+      # Map the entire folder so Apache and Supervisor can see all scripts
+      - ./licensing_data:/var/www/html
+    depends_on:
+      mariadb:
+        condition: service_healthy
+    logging:
+      driver: "json-file"
+      options:
+        max-size: "10m"
+        max-file: "3"
+
+  mariadb:
+    image: mariadb:latest
+    container_name: licensing_mariadb
+    hostname: mariadb
+    restart: always
+    environment:
+      MYSQL_ROOT_PASSWORD: ${MYSQL_ROOT_PASSWORD}
+      MYSQL_DATABASE: ${MYSQL_DATABASE}
+      MYSQL_USER: ${MYSQL_USER}
+      MYSQL_PASSWORD: ${MYSQL_PASSWORD}
+    healthcheck:
+      test: ["CMD-SHELL", "mariadb-admin ping -h localhost -u root -p${MYSQL_ROOT_PASSWORD}"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+    volumes:
+      - ./licensing_data/mysql:/var/lib/mysql
+      - ./init-db:/docker-entrypoint-initdb.d
